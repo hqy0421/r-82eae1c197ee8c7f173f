@@ -43,7 +43,10 @@ export function changeSlip(report) {
       title: change.title,
       change: change.kind,
       lane: lane.title,
-      position: cardIndex + 1
+      position: cardIndex + 1,
+      ...(change.stampBefore !== undefined
+        ? { stampBefore: change.stampBefore, stampAfter: change.stampAfter }
+        : {})
     }
   })
 }
@@ -88,8 +91,9 @@ export function transcription(opening, id) {
   }
 }
 
-export function pressReceipt(edition, report, desk, approval) {
+export function pressReceipt(edition, report, approval, stampTrail) {
   const evidence = report ? summarizeReport(report) : null
+  const lineage = stampTrail ? stampTrail.lineage() : []
   return {
     press: 'DomReconcilePress',
     proof: edition.title,
@@ -97,9 +101,19 @@ export function pressReceipt(edition, report, desk, approval) {
     density: edition.density,
     strategy: evidence ? modeLabels[evidence.mode] : null,
     evidence,
+    // 最近一次呈现的来稿关系：从哪一版来、到哪一版、采用什么更新路径。
+    manuscriptRelation: report ? {
+      from: report.from,
+      to: report.to,
+      channel: report.channel ?? null,
+      mode: report.mode
+    } : null,
+    // 受转签影响展签的新旧印记沿革，连续转签按顺序成链，可逐跳追查。
+    stampLineage: lineage,
     outcome: approval.passed ? '可交印' : '须复核',
     causes: approval.causes,
-    approvals: Array.from(desk.signoffs.values()),
+    // 每条签核注明签署时的校样版本与印记，以及当前印记是否已在签后变更。
+    approvals: approval.signoffs,
     at: new Date().toISOString()
   }
 }

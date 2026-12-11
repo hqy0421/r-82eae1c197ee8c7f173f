@@ -2,10 +2,11 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { baseEdition, rapidRevisions, revisions } from '../samples/tidal.mjs'
 import { findCard, printText, readEdition } from '../src/manuscript/edition.mjs'
-import { editionDelta, prepareRevision } from '../src/manuscript/revision.mjs'
-import { reviewRoutes, transcription } from '../src/delivery/documents.mjs'
+import { editionDelta, prepareRevision, samePresentation } from '../src/manuscript/revision.mjs'
+import { pressReceipt, reviewRoutes, transcription } from '../src/delivery/documents.mjs'
 import { readerDifferences } from '../src/reader/controls.mjs'
 import { compareReports } from '../src/measure/compare.mjs'
+import { StampTrail, stampTransitions } from '../src/workflow/stamp-trail.mjs'
 
 const opening = readEdition(baseEdition)
 const byId = Object.fromEntries(revisions.map(batch => [batch.id, batch]))
@@ -92,4 +93,80 @@ test('comparison measures direct mutations and uses immediate write time as a ti
   })
   assert.equal(compareReports(report('incremental', 2, 3), report('rebuild', 6, 1)).mode, 'incremental')
   assert.equal(compareReports(report('incremental', 2, 3), report('rebuild', 2, 1)).mode, 'rebuild')
+})
+
+test('a stamp-only restamp keeps the presentation identical while the logical delta marks the transfer', () => {
+  const before = findCard(opening, 'mud-mark').card
+  const restamped = prepareRevision(opening, byId['restamp'])
+  const after = findCard(restamped, 'mud-mark').card
+  assert.notEqual(before.stamp, after.stamp)
+  assert.equal(samePresentation(before, after), true)
+  const delta = editionDelta(opening, restamped)
+  const entry = delta.find(change => change.id === 'mud-mark')
+  assert.equal(entry.kind, 'restamped')
+  assert.deepEqual([entry.stampBefore, entry.stampAfter], ['初校', '二校转签'])
+  // 同栏同位且呈现面一致，不应再产生换位条目。
+  assert.equal(delta.some(change => change.kind === 'shifted'), false)
+})
+
+test('the stamp trail chains consecutive restamps with old and new marks and the incoming base', () => {
+  const trail = new StampTrail()
+  const first = prepareRevision(opening, byId['restamp'])
+  trail.record(byId['restamp'], opening, first, '手动来稿')
+  const secondBatch = revisions.find(batch => batch.id === 'restamp-again')
+  const second = prepareRevision(first, secondBatch)
+  trail.record(secondBatch, first, second, '手动来稿')
+  const [chain] = trail.lineage()
+  assert.equal(chain.id, 'mud-mark')
+  assert.deepEqual([chain.openingStamp, chain.currentStamp], ['初校', '三校转签'])
+  assert.deepEqual(chain.transfers.map(item => [item.stampBefore, item.stampAfter]),
+    [['初校', '二校转签'], ['二校转签', '三校转签']])
+  assert.deepEqual(chain.transfers.map(item => [item.revisionBefore, item.revisionAfter]),
+    [['opening', 'restamp'], ['restamp', 'restamp-again']])
+  assert.equal(stampTransitions(opening, second).length, 1)
+})
+
+test('the press receipt explains restamped cards, manuscript relation and the signed edition', () => {
+  const restamped = prepareRevision(opening, byId['restamp'])
+  const trail = new StampTrail()
+  trail.record(byId['restamp'], opening, restamped, '手动来稿')
+  const report = {
+    mode: 'incremental',
+    from: 'opening',
+    to: 'restamp',
+    channel: '手动来稿',
+    measurements: {
+      mutations: { added: 0, removed: 0, records: 0 },
+      marks: [0, 1, 2],
+      movement: { extentDelta: 0 },
+      firstMs: 1,
+      writeMs: 0,
+      afterLayout: { width: 1000 }
+    },
+    continuity: {
+      changes: {
+        draftLosses: [], readLosses: [], tableLosses: [],
+        focusLost: false, selectionLost: false, anchorChanged: false
+      }
+    }
+  }
+  const approval = {
+    passed: true,
+    causes: [],
+    revision: 'restamp',
+    signoffs: [{
+      id: 'mud-mark', title: '泥面印记', kind: 'specimen', stamp: '初校', revision: 'opening',
+      accepted: true, current: '泥面印记', currentStamp: '二校转签', restampedAfterSign: true
+    }]
+  }
+  const receipt = pressReceipt(restamped, report, approval, trail)
+  assert.deepEqual(receipt.manuscriptRelation, {
+    from: 'opening', to: 'restamp', channel: '手动来稿', mode: 'incremental'
+  })
+  const [line] = receipt.stampLineage
+  assert.equal(line.currentStamp, '二校转签')
+  assert.equal(line.transfers[0].batch, 'restamp')
+  assert.equal(line.transfers[0].base, 'opening')
+  assert.equal(receipt.approvals[0].restampedAfterSign, true)
+  assert.equal(receipt.approvals[0].currentStamp, '二校转签')
 })

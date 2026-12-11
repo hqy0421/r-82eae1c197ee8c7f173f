@@ -189,6 +189,10 @@ export const revisions = [
     ops: [card('mud-mark', { stamp: '二校转签' })]
   },
   {
+    id: 'restamp-again', title: '转签复核', hint: '泥面印记再次转签，仅更换内部印记，用于连续追查。',
+    ops: [card('mud-mark', { stamp: '三校转签' })]
+  },
+  {
     id: 'table-correction', title: '观测表校正', hint: '突出水位并补记旧栈桥，站位也有换序。',
     ops: [card('stations', { table: revisedTable })]
   },

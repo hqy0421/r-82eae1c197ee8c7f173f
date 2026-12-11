@@ -32,8 +32,14 @@ function renderApproval(document, value) {
     const proofs = el(document, 'ul', { className: 'decision-list' })
     for (const proof of value.signoffs) {
       const item = el(document, 'li', { attrs: { 'data-signoff': proof.id } })
+      const heading = el(document, 'span', {
+        text: proof.restampedAfterSign
+          ? proof.title + ' · 签核于 ' + proof.revision + '（印记 ' + proof.stamp +
+            ' → 当前 ' + proof.currentStamp + '）'
+          : proof.title + ' · 签核于 ' + proof.revision + '（印记 ' + proof.stamp + '）'
+      })
       item.append(
-        el(document, 'span', { text: proof.title }),
+        heading,
         pill(document, proof.accepted ? '签核有效' : '待撤回', !proof.accepted),
         action(document, 'revoke-signoff', '撤销', 'button small quiet', { 'data-item': proof.id })
       )
@@ -49,6 +55,7 @@ const changes = {
   added: '新增',
   shifted: '换位',
   revised: '修订',
+  restamped: '转签',
   transferred: '移区',
   removed: '撤件'
 }
@@ -59,8 +66,11 @@ function renderChanges(document, value) {
   if (!value.length) root.append(el(document, 'p', { className: 'muted', text: '当前没有可列展签。' }))
   const rows = el(document, 'ul', { className: 'decision-list' })
   for (const entry of value) {
+    const detail = entry.change === 'restamped' && entry.stampBefore !== undefined
+      ? entry.stampBefore + ' → ' + entry.stampAfter
+      : entry.lane
     rows.append(el(document, 'li', {
-      text: (changes[entry.change] ?? entry.change) + ' · ' + entry.title + ' · ' + entry.lane,
+      text: (changes[entry.change] ?? entry.change) + ' · ' + entry.title + ' · ' + detail,
       attrs: { 'data-change': entry.id }
     }))
   }

@@ -87,6 +87,14 @@ export function sameCard(left, right) {
   return left && right && JSON.stringify(left) === JSON.stringify(right)
 }
 
+// stamp 是内部印记，不进入校样呈现面；只改印记的转签应视为外观与内容完全一致。
+export function samePresentation(left, right) {
+  if (!left || !right) return false
+  const { stamp: leftStamp, ...leftVisible } = left
+  const { stamp: rightStamp, ...rightVisible } = right
+  return JSON.stringify(leftVisible) === JSON.stringify(rightVisible)
+}
+
 function matchingPlacement(previous, next) {
   return previous?.lane.id === next.lane.id && previous.cardIndex === next.cardIndex
 }
@@ -106,7 +114,16 @@ export function editionDelta(before, after) {
       continue
     }
     if (!sameCard(previous.card, next.card)) {
-      delta.push({ id, kind: 'revised', from: previous.lane.id, to: next.lane.id, title: next.card.title })
+      const restamped = previous.card.stamp !== next.card.stamp &&
+        samePresentation(previous.card, next.card)
+      delta.push({
+        id,
+        kind: restamped ? 'restamped' : 'revised',
+        from: previous.lane.id,
+        to: next.lane.id,
+        title: next.card.title,
+        ...(restamped ? { stampBefore: previous.card.stamp, stampAfter: next.card.stamp } : {})
+      })
       continue
     }
     if (!matchingPlacement(previous, next)) {

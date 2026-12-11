@@ -1,4 +1,4 @@
-import { sameCard } from '../manuscript/revision.mjs'
+import { samePresentation } from '../manuscript/revision.mjs'
 import { renderCard, renderLane, renderLaneHeader } from './cards.mjs'
 import { el } from './primitives.mjs'
 
@@ -28,7 +28,7 @@ function refreshLane(document, node, previous, next) {
   }
   const cards = node.querySelector('.lane-cards')
   for (const [index, card] of next.cards.entries()) {
-    if (!sameCard(previous.cards[index], card)) {
+    if (!samePresentation(previous.cards[index], card)) {
       cards.children[index].replaceWith(renderCard(document, card))
     }
   }

@@ -1,6 +1,7 @@
 import { prepareRevision, editionDelta } from '../manuscript/revision.mjs'
 import { compareReports } from '../measure/compare.mjs'
 import { SerialDesk } from './inbox.mjs'
+import { StampTrail } from './stamp-trail.mjs'
 
 export class PressSession {
   constructor({ opening, board, inbox, recorder, history, busy, onReport }) {
@@ -14,6 +15,7 @@ export class PressSession {
     this.current = opening
     this.latest = null
     this.comparison = null
+    this.stampTrail = new StampTrail()
     this.board.rebuild(opening)
   }
 
@@ -23,6 +25,7 @@ export class PressSession {
     this.current = this.opening
     this.latest = null
     this.comparison = null
+    this.stampTrail.reset()
     this.board.rebuild(this.opening)
     this.board.setFilter('all')
     this.board.frame.scrollTop = 0
@@ -53,10 +56,13 @@ export class PressSession {
   }
 
   finish(batch, target, report, channel) {
+    const beforeEdition = this.current
+    report.channel = channel
     this.current = target
     this.latest = report
     this.inbox.applied(batch.id)
     report.editionDelta = editionDelta(report.beforeEdition, report.afterEdition)
+    this.stampTrail.record(batch, beforeEdition, target, channel)
     this.history.add(batch, report, channel)
     this.onReport(report)
   }

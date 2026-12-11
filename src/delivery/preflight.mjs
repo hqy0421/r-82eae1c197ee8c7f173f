@@ -5,11 +5,16 @@ import { readLayout } from '../measure/layout.mjs'
 
 export function signoffList(desk, edition) {
   const known = indexCards(edition)
-  return Array.from(desk.signoffs.values(), proof => ({
-    ...proof,
-    accepted: known.has(proof.id),
-    current: known.get(proof.id)?.card.title ?? null
-  }))
+  return Array.from(desk.signoffs.values(), proof => {
+    const current = known.get(proof.id)?.card
+    return {
+      ...proof,
+      accepted: known.has(proof.id),
+      current: current?.title ?? null,
+      currentStamp: current?.stamp ?? null,
+      restampedAfterSign: Boolean(current && current.stamp !== proof.stamp)
+    }
+  })
 }
 
 export function pressCheck(desk, edition, report) {

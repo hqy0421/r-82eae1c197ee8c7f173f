@@ -50,7 +50,8 @@ export class DeliveryDesk {
         break
       case 'receipt':
         this.save('签样-' + current.revision, 'json',
-          pressReceipt(current, this.session.latest, this.getDesk(), this.check()))
+          pressReceipt(current, this.session.latest, this.check(),
+            this.session.stampTrail))
         break
       case 'download-experiment':
         if (this.session.latest) this.save('更新观测-' + current.revision, 'json',
